@@ -63,11 +63,11 @@ export_game() {
 run() {
     local name=$1 what=$2 log=$logs/$1.log code how
     shift 2
-    limit 120 "$@" >"$log" 2>&1
+    limit 60 "$@" >"$log" 2>&1
     code=$?
     if grep -q "GAME finished" "$log"; then how="ran to the end"
     elif grep -q "Couldn't load project data" "$log"; then how="did not find its data"
-    elif [ $code -eq 142 ]; then how="still going after 2 minutes"
+    elif [ $code -eq 142 ]; then how="still going after a minute"
     elif grep -q "GAME started" "$log"; then how="started, then stopped (code $code)"
     else how="stopped before it started (code $code)"; fi
     echo "| $version | $what | $how |" >>"$summary"

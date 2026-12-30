@@ -18,28 +18,16 @@ permissions:
   contents: read
 
 jobs:
-  loader:
-    name: The loader's tests
-    runs-on: macos-26
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      # Git holds them without the right to run (build-henge.yml does the same).
-      - name: Let the scripts run
-        run: find . -name "*.sh" -exec chmod +x {} +
-      - name: What a Godot data file says
-        run: make test-godot
-      - name: Small programs, natively and through the loader
-        run: make -C tl test
-
-  game:
-    name: Godot ${{ matrix.godot }}
-    runs-on: macos-26
-    timeout-minutes: 45
+  test:
+    name: On ${{ matrix.mac }}
+    # Everything in one job, on two kinds of Mac: GitHub often has few Apple silicon Macs free, and gives up on a job
+    # that waits 15 minutes for one.
     strategy:
       fail-fast: false
       matrix:
-        godot: ["4.8", "4.4.1", "4.3"]
+        mac: [macos-26, macos-15]
+    runs-on: ${{ matrix.mac }}
+    timeout-minutes: 90
     env:
       # iDream v0.0.4, before the Godot changes.
       BEFORE: ce54699322b49cb532c6ab3801e3179d02cc35b4
@@ -47,27 +35,45 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      # Git holds them without the right to run (build-henge.yml does the same).
       - name: Let the scripts run
         run: find . -name "*.sh" -exec chmod +x {} +
       - name: Build the loader
         run: make -C tl build/tlios
+
+      - name: What a Godot data file says
+        run: make test-godot
+      - name: Small programs, natively and through the loader
+        if: success() || failure()
+        run: make -C tl test
+
       - name: Build the loader from before the changes
+        if: success() || failure()
         run: |
           git worktree add "$RUNNER_TEMP/before" "$BEFORE"
           find "$RUNNER_TEMP/before" -name "*.sh" -exec chmod +x {} +
           make -C "$RUNNER_TEMP/before/tl" build/tlios
       - name: Build the iPad app's way of starting a Mac app
+        if: success() || failure()
         continue-on-error: true
         run: make build/test_tl_app
-      - name: Run the game
-        run: bash tests/godot/run.sh "${{ matrix.godot }}" "$RUNNER_TEMP/godot" "$RUNNER_TEMP/before/tl/build/tlios"
-      - name: Keep the logs, the pictures and the game
+      - name: The game made with Godot 4.8
+        if: success() || failure()
+        run: bash tests/godot/run.sh 4.8 "$RUNNER_TEMP/godot-4.8" "$RUNNER_TEMP/before/tl/build/tlios"
+      - name: The game made with Godot 4.4.1
+        if: success() || failure()
+        run: bash tests/godot/run.sh 4.4.1 "$RUNNER_TEMP/godot-4.4.1" "$RUNNER_TEMP/before/tl/build/tlios"
+      - name: The game made with Godot 4.3
+        if: success() || failure()
+        run: bash tests/godot/run.sh 4.3 "$RUNNER_TEMP/godot-4.3" "$RUNNER_TEMP/before/tl/build/tlios"
+
+      - name: Keep the logs, the pictures and the games
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: godot-${{ matrix.godot }}
+          name: godot-on-${{ matrix.mac }}
           path: |
-            ${{ runner.temp }}/godot/logs
-            ${{ runner.temp }}/godot/pictures-*
-            ${{ runner.temp }}/godot/*/game.zip
+            ${{ runner.temp }}/godot-*/logs
+            ${{ runner.temp }}/godot-*/pictures-*
+            ${{ runner.temp }}/godot-*/*/game.zip
           if-no-files-found: warn
