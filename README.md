@@ -1,3 +1,7 @@
+> **This is a modified copy of [iDream](https://github.com/JacobSalih/iDream) by Jacob Salih, not the official one.**
+> Changed on 2026-12-29 so that Mac games made with Godot can start without macOS. What changed is in
+> [CHANGELOG.md](CHANGELOG.md), under Unreleased.
+
 <p align="center">
   <img src="docs/icon.png?v=2" width="120" height="120" alt="iDream">
 </p>

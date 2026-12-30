@@ -53,6 +53,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: Leviidev/Husk
+          ref: 44cbf400f872975151dec45c94b69e5d22d73e4e # 3.5.1, so that a build does not change with Husk
           path: Husk
 
       - name: Cache Husk's sources and prebuilt iOS pieces
