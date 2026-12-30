@@ -24,6 +24,9 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      # Git holds them without the right to run (build-henge.yml does the same).
+      - name: Let the scripts run
+        run: find . -name "*.sh" -exec chmod +x {} +
       - name: What a Godot data file says
         run: make test-godot
       - name: Small programs, natively and through the loader
@@ -44,11 +47,14 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - name: Let the scripts run
+        run: find . -name "*.sh" -exec chmod +x {} +
       - name: Build the loader
         run: make -C tl build/tlios
       - name: Build the loader from before the changes
         run: |
           git worktree add "$RUNNER_TEMP/before" "$BEFORE"
+          find "$RUNNER_TEMP/before" -name "*.sh" -exec chmod +x {} +
           make -C "$RUNNER_TEMP/before/tl" build/tlios
       - name: Build the iPad app's way of starting a Mac app
         continue-on-error: true
