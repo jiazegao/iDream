@@ -3,7 +3,9 @@
    Simulator, built and started by tests/godot/sim.sh:
 
    test_tl_sim APP   loads APP and runs it (HENGE_TL_EXTRA_ARGS: more switches for it, space-separated)
-   test_tl_sim       says what the simulated iPad has by itself: an AudioUnit library, and sound at all */
+   test_tl_sim       says what the simulated iPad has by itself: an AudioUnit library, and sound at all
+
+   TEST_TL_BARE=1 runs it as a lone program (simctl spawn), for a simulator that does not get round to starting apps. */
 #import <AVFAudio/AVFAudio.h>
 #import <AudioToolbox/AudioToolbox.h>
 #import <UIKit/UIKit.h>
@@ -72,12 +74,8 @@ static void finished(int rc) {
     exit(rc);
 }
 
-@interface SimDelegate : UIResponder <UIApplicationDelegate>
-@end
-
-@implementation SimDelegate
 /* The steps HengeApp.swift and MacAppScreen (MacScreen.swift) take, on the threads they take them on. */
-- (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)options {
+static void begin(void) {
     [[AVAudioSession sharedInstance] setCategory:AVAudioSessionCategoryPlayback
                                      withOptions:AVAudioSessionCategoryOptionMixWithOthers
                                            error:NULL];
@@ -95,17 +93,32 @@ static void finished(int rc) {
         }
         dispatch_async(dispatch_get_main_queue(), ^{ henge_tl_app_run_soon(finished); });
     });
+}
+
+@interface SimDelegate : UIResponder <UIApplicationDelegate>
+@end
+
+@implementation SimDelegate
+- (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)options {
+    fprintf(stderr, "test_tl_sim: iOS has started it\n");
+    begin();
     return YES;
 }
 @end
 
 int main(int argc, char **argv) {
+    setvbuf(stdout, NULL, _IOLBF, 0); /* sim.sh reads a file: what was said before a crash should be in it */
+    fprintf(stderr, "test_tl_sim: here\n");
     if (hv_jit_region_open(&jit, (size_t)1536 << 20)) { /* the iPad app's largest code cache */
         fprintf(stderr, "test_tl_sim: no memory for the app's code\n");
         return 1;
     }
     mapping = (HengeDualMapping){.rx_addr = (uint8_t *)jit.base, .rw_addr = (uint8_t *)jit.base + jit.rw_diff, .size = jit.capacity * 4};
     g_app = argc > 1 ? argv[1] : NULL;
+    if (getenv("TEST_TL_BARE")) {
+        begin();
+        CFRunLoopRun();
+    }
     @autoreleasepool {
         return UIApplicationMain(argc, argv, nil, @"SimDelegate");
     }

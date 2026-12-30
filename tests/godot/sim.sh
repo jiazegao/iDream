@@ -50,12 +50,39 @@ built() {
     die "could not build $2"
 }
 
-# NAME APP...: runs the test app NAME on the simulated iPad until it quits.
+step() { echo "--- $(date +%T) $*"; }
+
+# NAME APP...: runs the test app NAME on the simulated iPad until it quits, and prints what it said.
+as_app=1
+runs=0
 launch() {
-    local name=$1
+    local name=$1 said answer pid n
+    runs=$((runs + 1))
+    said=$logs/said-$runs-$name
     shift
-    SIMCTL_CHILD_HENGE_TL_EXTRA_ARGS="--headless --audio-driver CoreAudio -- --frames=60 --sound" \
-        limit 180 xcrun simctl launch --console-pty "$ipad" "dev.henge.tl.$name" "$@" 2>&1 | tr -d '\r'
+    export SIMCTL_CHILD_HENGE_TL_EXTRA_ARGS="--headless --audio-driver CoreAudio -- --frames=60 --sound"
+    if [ $as_app = 0 ]; then
+        SIMCTL_CHILD_TEST_TL_BARE=1 limit 120 xcrun simctl spawn "$ipad" "$work/$name.app/$name" "$@" 2>&1
+        return
+    fi
+    answer=$(limit 200 xcrun simctl launch --stdout="$said.txt" --stderr="$said-errors.txt" "$ipad" "dev.henge.tl.$name" "$@" 2>&1)
+    pid=${answer##*: }
+    case $pid in
+    "" | *[!0-9]*) echo "simctl launch said: $answer" ;;
+    *)
+        for ((n = 0; n < 90; n++)); do
+            kill -0 "$pid" 2>/dev/null || break
+            sleep 1
+        done
+        if kill -0 "$pid" 2>/dev/null; then
+            echo "$name is still running after $n seconds"
+            sample "$pid" 2 -file "$logs/stuck-$name.txt" >/dev/null 2>&1
+            sed -n '/^Call graph/,/^Total number/p' "$logs/stuck-$name.txt" 2>/dev/null | head -45 | cut -c1-200
+            kill "$pid"
+        fi
+        ;;
+    esac
+    cat "$said-errors.txt" "$said.txt" 2>/dev/null
 }
 
 # What the crash reports say, if there are any.
@@ -105,24 +132,43 @@ get_godot
 built $now now
 [ -z "$before" ] || built $earlier before
 
-# The newest iPad Pro this Mac can simulate.
+step "both test apps are built"
+export_game mobile
+step "the game is exported"
+
+# The newest iPad Pro with the iOS that this Mac's Xcode is made for.
+sdk=$(xcrun --sdk iphonesimulator --show-sdk-version)
 ipad=$(xcrun simctl list devices available -j | python3 -I -c '
 import json, sys
 found = [([int(n) for n in runtime.split("iOS-")[1].split("-")], device["udid"])
-         for runtime, devices in json.load(sys.stdin)["devices"].items() if "iOS-" in runtime
+         for runtime, devices in json.load(sys.stdin)["devices"].items() if "iOS-" + sys.argv[1] + "-" in runtime
          for device in devices if device["name"].startswith("iPad Pro")]
-print(max(found)[1] if found else "")')
-[ -n "$ipad" ] || die "no iPad Pro to simulate here"
+print(max(found)[1] if found else "")' "${sdk%%.*}")
+[ -n "$ipad" ] || die "no iPad Pro with iOS ${sdk%%.*} to simulate here"
 limit 600 xcrun simctl bootstatus "$ipad" -b >"$logs/boot.log" 2>&1 || { tail -20 "$logs/boot.log"; die "the simulated iPad did not start"; }
 xcrun simctl install "$ipad" "$work/now.app" || die "could not install the test app"
 [ -z "$before" ] || xcrun simctl install "$ipad" "$work/before.app" || die "could not install the test app without the sound fix"
+step "the simulated iPad has started: $(xcrun simctl list devices | grep "$ipad")"
+# One that has just started keeps this Mac busy for a while.
+for ((n = 0; n < 12; n++)); do
+    [ "$(sysctl -n vm.loadavg | awk '{print int($2)}')" -ge 8 ] || break
+    sleep 10
+done
+step "load: $(sysctl -n vm.loadavg)"
 
-export_game mobile
 printf '| Godot | On a simulated iPad | Result |\n| --- | --- | --- |\n' >>"$summary"
 launch now >"$logs/own.log"
-grep "test_tl_sim:" "$logs/own.log" | tee -a "$summary" || { cat "$logs/own.log"; crashes; die "the test app does not start"; }
+if ! grep -q "its own sound:" "$logs/own.log"; then
+    step "the test app did not get to its end as an app; trying it as a lone program"
+    cat "$logs/own.log"
+    crashes
+    as_app=0
+    launch now >"$logs/own.log"
+fi
+grep "its own sound:" "$logs/own.log" | tee -a "$summary" || { cat "$logs/own.log"; crashes; die "the test app does not run"; }
 audible=1
 grep -qE "status 0, [1-9][0-9]* frames" "$logs/own.log" || audible=0
+step "now the game"
 
 failed=0
 play now "the game" || failed=1
