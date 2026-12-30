@@ -1,0 +1,67 @@
+# Runs the loader's own tests, then a small Godot game through the loader on GitHub's Macs the way an iPad would run it
+# (tests/godot/run.sh). What only an iPad can show (its GPU, its sound, touch) is not covered.
+name: Test a Godot game
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [godot-games]
+    paths:
+      - "tl/**"
+      - "ios/Henge/Native/**"
+      - "tests/godot/**"
+      - "tests/test_godot.c"
+      - "tests/test_tl_app.m"
+      - ".github/workflows/test-godot.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  loader:
+    name: The loader's tests
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: What a Godot data file says
+        run: make test-godot
+      - name: Small programs, natively and through the loader
+        run: make -C tl test
+
+  game:
+    name: Godot ${{ matrix.godot }}
+    runs-on: macos-26
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        godot: ["4.8", "4.4.1", "4.3"]
+    env:
+      # iDream v0.0.4, before the Godot changes.
+      BEFORE: ce54699322b49cb532c6ab3801e3179d02cc35b4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Build the loader
+        run: make -C tl build/tlios
+      - name: Build the loader from before the changes
+        run: |
+          git worktree add "$RUNNER_TEMP/before" "$BEFORE"
+          make -C "$RUNNER_TEMP/before/tl" build/tlios
+      - name: Build the iPad app's way of starting a Mac app
+        continue-on-error: true
+        run: make build/test_tl_app
+      - name: Run the game
+        run: bash tests/godot/run.sh "${{ matrix.godot }}" "$RUNNER_TEMP/godot" "$RUNNER_TEMP/before/tl/build/tlios"
+      - name: Keep the logs, the pictures and the game
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: godot-${{ matrix.godot }}
+          path: |
+            ${{ runner.temp }}/godot/logs
+            ${{ runner.temp }}/godot/pictures-*
+            ${{ runner.temp }}/godot/*/game.zip
+          if-no-files-found: warn
