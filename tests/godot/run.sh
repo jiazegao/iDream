@@ -1,8 +1,8 @@
 #!/bin/bash
 # Exports a small game (tests/godot/game) with Godot itself and runs it through the loader on a Mac the way an iPad
 # would: tl/tools/tlios refuses what iOS lacks, tests/test_tl_app is the iPad app's own way of starting it. Made for
-# GitHub's Macs (.github/workflows/test-godot.yml): it downloads Godot and its export templates (over 1 GB) into WORK,
-# and puts the templates where Godot looks for them. It deletes nothing.
+# GitHub's Macs (.github/workflows/test-godot.yml), and common.sh says what it puts on them. On iOS's own libraries, with
+# sound: sim.sh.
 #
 # usage: tests/godot/run.sh VERSION WORK [OLD_TLIOS]
 #   VERSION    as Godot's releases name it: 4.8, 4.4.1
@@ -11,53 +11,12 @@
 # Fails if the game does not run without a window through tlios. Runs with a window only report: how much of Godot's
 # drawing a virtual Mac's GPU can do is not ours to judge.
 set -u -o pipefail
-version=$1
-old=${3:-}
-[ ! -e "$2" ] || { echo "run.sh: $2 is there already" >&2; exit 2; }
-mkdir -p "$2" && work=$(cd "$2" && pwd) || exit 2
-here=$(cd "$(dirname "$0")" && pwd)
-root=$(cd "$here/../.." && pwd)
+version=$1 work=$2 old=${3:-}
+. "$(dirname "$0")/common.sh"
 tlios=$root/tl/build/tlios
 glue=$root/build/test_tl_app
-release=https://github.com/godotengine/godot/releases/download/$version-stable
-summary=${GITHUB_STEP_SUMMARY:-/dev/stdout}
-logs=$work/logs
-mkdir -p "$logs"
 failed=0
-
-die() { echo "run.sh: $*" >&2; exit 2; }
-# SECONDS COMMAND...: stops the command (SIGALRM, code 142) when its time is up.
-limit() { perl -e 'alarm shift; exec @ARGV or die "$ARGV[0]: $!\n"' "$@"; }
-# A file of Godot's release, checked against the release's own list of sums.
-fetch() {
-    curl -fsSL --retry 3 -o "$work/$1" "$release/$1" || die "could not download $1"
-    (cd "$work" && grep "  $1\$" SHA512-SUMS.txt | shasum -a 512 -c -) || die "$1 is not what Godot published"
-}
-
-curl -fsSL --retry 3 -o "$work/SHA512-SUMS.txt" "$release/SHA512-SUMS.txt" || die "no Godot $version"
-editor=$(grep -oE "Godot_v$version-stable_macos\.(arm64|universal)\.zip" "$work/SHA512-SUMS.txt" | sort -u | head -1)
-templates=Godot_v$version-stable_export_templates.tpz
-[ -n "$editor" ] || die "no Mac editor for Godot $version"
-fetch "$editor"
-fetch "$templates"
-ditto -x -k "$work/$editor" "$work/editor" || die "could not unpack $editor"
-godot=$(ls "$work"/editor/*.app/Contents/MacOS/Godot) || die "no editor in $editor"
-unzip -q "$work/$templates" templates/macos.zip templates/version.txt -d "$work" || die "could not unpack $templates"
-installed="$HOME/Library/Application Support/Godot/export_templates/$(tr -d '[:space:]' <"$work/templates/version.txt")"
-mkdir -p "$installed" && cp "$work"/templates/* "$installed" || die "could not install the templates"
-
-# RENDERER: exports the game for it; $app and $exe are then the game and its program.
-export_game() {
-    local out=$work/$1
-    mkdir "$out" && cp -R "$here/game" "$out/project" || die "could not copy the game"
-    sed -i '' "s|^renderer/rendering_method=.*|renderer/rendering_method=\"$1\"|" "$out/project/project.godot"
-    limit 300 "$godot" --headless --path "$out/project" --import >"$logs/$1-import.log" 2>&1
-    limit 300 "$godot" --headless --path "$out/project" --export-release macOS "$out/game.zip" >"$logs/$1-export.log" 2>&1
-    [ -s "$out/game.zip" ] || { tail -20 "$logs/$1-import.log" "$logs/$1-export.log"; die "Godot did not export the game"; }
-    ditto -x -k "$out/game.zip" "$out" || die "could not unpack the game"
-    app=$(ls -d "$out"/*.app)
-    exe=$(ls "$app"/Contents/MacOS/*)
-}
+get_godot
 
 # NAME WHAT COMMAND...: runs the game one way and reports whether it got to its last frame. 0 if so.
 run() {

@@ -1,0 +1,55 @@
+# Runs a small Godot game on a simulated iPad, as the iPad app runs a Mac app, and checks that its sound comes out
+# (tests/godot/sim.sh): what test-godot.yml, on a Mac's own libraries, cannot show. An iPad's GPU, speakers and touch
+# still take an iPad.
+name: Test a Godot game on a simulated iPad
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [godot-games]
+    paths:
+      - "tl/**"
+      - "ios/Henge/Native/**"
+      - "host/jit_region.*"
+      - "tests/test_tl_sim.m"
+      - "tests/godot/sim.sh"
+      - "tests/godot/common.sh"
+      - "tests/godot/game/**"
+      - ".github/workflows/test-godot-ipad.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  ipad:
+    name: From ${{ matrix.mac }}
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: [macos-26, macos-15]
+    runs-on: ${{ matrix.mac }}
+    timeout-minutes: 45
+    env:
+      # The Godot changes as they were first tried on an iPad, where the game was silent.
+      SILENT: f78b6e721dd74a8446326e734bdc2215a196acd3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # Git holds them without the right to run (build-henge.yml does the same).
+      - name: Let the scripts run
+        run: find . -name "*.sh" -exec chmod +x {} +
+      - name: Make a copy without the sound fix
+        run: |
+          git worktree add "$RUNNER_TEMP/silent" HEAD
+          git -C "$RUNNER_TEMP/silent" checkout "$SILENT" -- tl/shim/appkit
+          find "$RUNNER_TEMP/silent" -name "*.sh" -exec chmod +x {} +
+      - name: The game made with Godot 4.8, and its tone
+        run: bash tests/godot/sim.sh 4.8 "$RUNNER_TEMP/godot-ipad" "$RUNNER_TEMP/silent"
+      - name: Keep the logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: simulated-ipad-from-${{ matrix.mac }}
+          path: ${{ runner.temp }}/godot-ipad/logs
+          if-no-files-found: warn

@@ -1,5 +1,5 @@
 # Runs the loader's own tests, then a small Godot game through the loader on GitHub's Macs the way an iPad would run it
-# (tests/godot/run.sh). What only an iPad can show (its GPU, its sound, touch) is not covered.
+# (tests/godot/run.sh). Its sound is checked by test-godot-ipad.yml; an iPad's GPU and touch take an iPad.
 name: Test a Godot game
 
 on:
@@ -9,7 +9,9 @@ on:
     paths:
       - "tl/**"
       - "ios/Henge/Native/**"
-      - "tests/godot/**"
+      - "tests/godot/run.sh"
+      - "tests/godot/common.sh"
+      - "tests/godot/game/**"
       - "tests/test_godot.c"
       - "tests/test_tl_app.m"
       - ".github/workflows/test-godot.yml"

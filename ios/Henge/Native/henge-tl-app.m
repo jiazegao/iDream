@@ -160,8 +160,8 @@ static NSArray<NSString *> *arguments_for(NSString *app, NSString *exe) {
         fprintf(stderr, "henge: tl: a Godot %d.%d game%s\n", godot.major, godot.minor, godot.compatibility ? " (Compatibility renderer)" : "");
         for (const char *const *option = henge_godot_options(&godot); *option; option++) [args addObject:@(*option)];
     }
-#if TARGET_OS_OSX
-    if (getenv("HENGE_TL_EXTRA_ARGS")) /* the Mac test only: more switches, space-separated */
+#if TARGET_OS_OSX || TARGET_OS_SIMULATOR
+    if (getenv("HENGE_TL_EXTRA_ARGS")) /* the tests only: more switches, space-separated */
         for (NSString *a in [@(getenv("HENGE_TL_EXTRA_ARGS")) componentsSeparatedByString:@" "])
             if (a.length) [args addObject:a];
 #endif
