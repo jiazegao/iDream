@@ -3,22 +3,25 @@
    Godot asks for). iOS gives apps neither, so such a program stays silent. Here it finds one pair of speakers and one
    microphone, and those output units are iOS's own, RemoteIO.
 
+   Programs take the output units' calls from the AudioUnit library, which iOS lacks too: AudioToolbox has them there.
+
    From MacRunner by lunarduststudiodev-rgb (https://github.com/lunarduststudiodev-rgb/MacRunner, GPL-3.0-or-later),
-   tl/shim/appkit/HKCoreAudio.m at commit f62c072. Changed for iDream on 2026-12-29: used only once hk_use_mac_audio
-   turns it on; the buffer size a program wants is asked of the audio session and never lowers the unit's own limit
-   (iOS renders nothing through a unit whose limit is below what it asks for at once); the microphone has no output
-   channels; the clock calls are left out. */
+   tl/shim/appkit/HKCoreAudio.m at commit f62c072. Changed for iDream on 2026-12-29 and 30: used only once
+   hk_use_mac_audio turns it on; the buffer size a program wants is asked of the audio session and never lowers the
+   unit's own limit (iOS renders nothing through a unit whose limit is below what it asks for at once); the microphone
+   has no output channels; the clock calls are left out; the AudioUnit library's other calls are found. */
 #import "HKShim.h"
 #include <TargetConditionals.h>
 
 #if !TARGET_OS_IPHONE
 /* On a Mac (the tests) a program's sound calls reach the Mac's own CoreAudio. */
 void hk_use_mac_audio(BOOL on) { (void)on; }
-void *hk_audio_lookup(const char *symbol) { return NULL; }
+void *hk_audio_lookup(const char *install_name, const char *symbol) { return NULL; }
 #else
 
 #import <AVFAudio/AVFAudio.h>
 #import <AudioToolbox/AudioToolbox.h>
+#include <dlfcn.h>
 #include <pthread.h>
 #include <stdlib.h>
 #include <string.h>
@@ -389,7 +392,7 @@ CA_FN(OSStatus, AudioUnitGetProperty, (AudioUnit unit, AudioUnitPropertyID prope
 static BOOL g_on;
 void hk_use_mac_audio(BOOL on) { g_on = on; }
 
-void *hk_audio_lookup(const char *symbol) {
+void *hk_audio_lookup(const char *install_name, const char *symbol) {
 #define CA(name) {"_" #name, (void *)ca_##name}
     static const struct { const char *name; void *fn; } table[] = {
         CA(AudioObjectHasProperty), CA(AudioObjectIsPropertySettable), CA(AudioObjectGetPropertyDataSize),
@@ -404,6 +407,9 @@ void *hk_audio_lookup(const char *symbol) {
     if (!g_on) return NULL;
     for (size_t i = 0; i < sizeof table / sizeof *table; i++)
         if (!strcmp(symbol, table[i].name)) return table[i].fn;
+    /* The calls without a stand-in (AudioComponentInstanceNew, AudioOutputUnitStart...). The loader cannot open an
+       AudioUnit library on iOS, so without this they all answered 0 and did nothing: no unit, no sound, no error. */
+    if (install_name && strstr(install_name, "/AudioUnit.framework/")) return dlsym(RTLD_DEFAULT, symbol + 1);
     return NULL;
 }
 #endif

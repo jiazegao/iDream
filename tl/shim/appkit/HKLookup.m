@@ -78,7 +78,7 @@ void *hk_lookup(const char *install_name, const char *symbol) {
     };
     for (size_t i = 0; i < sizeof by_name / sizeof *by_name; i++)
         if (!strcmp(symbol, by_name[i].name)) return tl_binding_links_appkit_classes() ? NULL : by_name[i].fn;
-    void *audio = hk_audio_lookup(symbol); /* iOS exports some of these too, for itself: ours first */
+    void *audio = hk_audio_lookup(install_name, symbol); /* iOS exports some of these too, for itself: ours first */
     if (audio) return audio;
     void *own = own_symbol(symbol); /* this image's own definitions first, classes included */
     if (own) return own;

@@ -7,7 +7,8 @@ Every change keeps its original author in the git history.
 ## Unreleased
 
 ### Mac games made with Godot, without macOS
-Changed on 2026-12-29. Not yet tried on an iPad.
+Changed on 2026-12-29 and 30. Tried on an iPad with a small test game: it drew and answered touch, but
+was silent. The sound has been fixed since, and not tried on an iPad again yet.
 - A game finds its data file, and the certificate and shader compiler calls that only macOS
   has no longer stop it as it starts.
 - Games on Godot's Compatibility renderer are started so that they draw with Metal, since iOS
