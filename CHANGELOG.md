@@ -10,8 +10,9 @@ Every change keeps its original author in the git history.
 Changed on 2026-12-29. Not yet tried on an iPad.
 - A game finds its data file, and the certificate and shader compiler calls that only macOS
   has no longer stop it as it starts.
-- Games on Godot's Compatibility renderer are started with ANGLE, which draws with Metal:
-  iOS has no OpenGL of the Mac's kind.
+- Games on Godot's Compatibility renderer are started so that they draw with Metal, since iOS
+  has no OpenGL of the Mac's kind: through ANGLE if made with Godot 4.5 or later, else with
+  Godot's Mobile renderer.
 - Mac apps that play through a Mac-only output unit or CoreAudio's device calls are heard.
   — the sound code is from [MacRunner](https://github.com/lunarduststudiodev-rgb/MacRunner)
 

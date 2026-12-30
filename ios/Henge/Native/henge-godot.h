@@ -10,4 +10,7 @@ typedef struct HengeGodotGame {
 /* Reads the file at path. 0, or -1 if it is not a Godot data file (or cannot be read). */
 int henge_godot_read(const char *path, HengeGodotGame *game);
 
+/* The options for Godot, up to a NULL, that make the game draw with Metal: iOS has no OpenGL of the Mac's kind. */
+const char *const *henge_godot_options(const HengeGodotGame *game);
+
 #endif

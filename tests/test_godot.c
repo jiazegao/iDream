@@ -70,9 +70,22 @@ static int compatibility(const char *name, const char *text, size_t settings_at)
     return henge_godot_read(path, &game) ? -1 : game.compatibility;
 }
 
+/* Whether a game is started with these two options, or with none (NULL). */
+static int started_with(int major, int minor, int compatibility, const char *option, const char *value) {
+    const char *const *options = henge_godot_options(&(HengeGodotGame){major, minor, compatibility});
+    if (!option) return !options[0];
+    return options[0] && !strcmp(options[0], option) && options[1] && !strcmp(options[1], value) && !options[2];
+}
+
 int main(void) {
     static const char *const method = "rendering/renderer/rendering_method";
     HengeGodotGame game;
+
+    check(started_with(4, 5, 1, "--rendering-driver", "opengl3_angle") && started_with(4, 8, 1, "--rendering-driver", "opengl3_angle") &&
+              started_with(5, 0, 1, "--rendering-driver", "opengl3_angle"), "Compatibility from 4.5 on: ANGLE, on Metal");
+    check(started_with(4, 0, 1, "--rendering-method", "mobile") && started_with(4, 2, 1, "--rendering-method", "mobile") &&
+              started_with(4, 4, 1, "--rendering-method", "mobile"), "Compatibility before 4.5: the Mobile renderer");
+    check(started_with(4, 8, 0, NULL, NULL) && started_with(4, 3, 0, NULL, NULL) && started_with(3, 6, 0, NULL, NULL), "any other game: as it is");
 
     write_pack(3, 4, 5, 200, method, "gl_compatibility");
     check(!henge_godot_read(path, &game) && game.major == 4 && game.minor == 5 && game.compatibility == 1, "a Compatibility game made with 4.5");

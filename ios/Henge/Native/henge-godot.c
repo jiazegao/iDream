@@ -46,3 +46,14 @@ int henge_godot_read(const char *path, HengeGodotGame *game) {
     fclose(f);
     return ok ? 0 : -1;
 }
+
+/* From 4.5 on a Mac game carries a copy of ANGLE that draws with Metal, which keeps the look of the Compatibility
+   renderer. Before, that ANGLE was itself on the Mac's OpenGL, or not there (platform/macos/gl_manager_macos_angle.mm):
+   Godot's Mobile renderer, which every Mac game has as well, draws the game instead. */
+const char *const *henge_godot_options(const HengeGodotGame *game) {
+    static const char *const none[] = {NULL};
+    static const char *const angle[] = {"--rendering-driver", "opengl3_angle", NULL};
+    static const char *const mobile[] = {"--rendering-method", "mobile", NULL};
+    if (!game->compatibility) return none;
+    return game->major > 4 || game->minor >= 5 ? angle : mobile;
+}

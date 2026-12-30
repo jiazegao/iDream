@@ -158,9 +158,7 @@ static NSArray<NSString *> *arguments_for(NSString *app, NSString *exe) {
     HengeGodotGame godot;
     if (is_godot_game(app, exe, &godot)) {
         fprintf(stderr, "henge: tl: a Godot %d.%d game%s\n", godot.major, godot.minor, godot.compatibility ? " (Compatibility renderer)" : "");
-        /* iOS has no OpenGL of the Mac's kind. Since 4.2 a Mac game carries ANGLE as well, which draws with Metal. */
-        if (godot.compatibility && (godot.major > 4 || (godot.major == 4 && godot.minor >= 2)))
-            [args addObjectsFromArray:@[@"--rendering-driver", @"opengl3_angle"]];
+        for (const char *const *option = henge_godot_options(&godot); *option; option++) [args addObject:@(*option)];
     }
 #if TARGET_OS_OSX
     if (getenv("HENGE_TL_EXTRA_ARGS")) /* the Mac test only: more switches, space-separated */
