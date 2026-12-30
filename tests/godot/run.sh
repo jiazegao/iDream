@@ -95,14 +95,26 @@ if [ -n "$old" ]; then
 fi
 run new-headless "as on an iPad, no window" "$tlios" -deny "$work/deny.txt" "$exe" --headless -- --frames=60 || failed=1
 
-# With a window, in both of Godot's ways of drawing on a Mac.
+# With a window, in both of Godot's ways of drawing on a Mac. tlios gets the options the iPad app would add
+# (henge_godot_options); test_tl_app adds them itself.
+case $version in
+4.[0-4] | 4.[0-4].*) compatibility=(--rendering-method mobile) ;;
+*) compatibility=(--rendering-driver opengl3_angle) ;;
+esac
+as_on_ipad() { # NAME WHAT OPTION...
+    local name=$1 what=$2
+    shift 2
+    run "$name" "$what" "$tlios" -deny "$work/deny.txt" -screen 1180x820 -snap "$work/pictures-$name" -every 2 "$exe" "$@" -- --frames=300
+}
 for renderer in mobile gl_compatibility; do
     [ $renderer = mobile ] || export_game $renderer
-    drivers=()
-    [ $renderer = mobile ] || drivers=(--rendering-driver opengl3_angle)
-    run "$renderer-native" "on the Mac itself, $renderer" "$exe" ${drivers[@]+"${drivers[@]}"} -- --frames=300
-    run "$renderer-tlios" "as on an iPad, $renderer" "$tlios" -deny "$work/deny.txt" -screen 1180x820 -snap "$work/pictures-$renderer-tlios" -every 2 \
-        "$exe" ${drivers[@]+"${drivers[@]}"} -- --frames=300
+    run "$renderer-native" "on the Mac itself, $renderer" "$exe" -- --frames=300
+    if [ $renderer = mobile ]; then
+        as_on_ipad mobile-tlios "as on an iPad, mobile"
+        as_on_ipad mobile-full "as on an iPad, mobile, full screen" --fullscreen
+    else
+        as_on_ipad gl_compatibility-tlios "as on an iPad, gl_compatibility" "${compatibility[@]}"
+    fi
     [ -x "$glue" ] && HENGE_TL_EXTRA_ARGS="-- --frames=300" run "$renderer-app" "started by the iPad app's code, $renderer" "$glue" "$app" "$work/pictures-$renderer-app" 2
 done
 exit $failed

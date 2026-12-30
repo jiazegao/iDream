@@ -14,17 +14,21 @@ func _ready() -> void:
 	for argument in OS.get_cmdline_user_args():
 		if argument.begins_with("--frames="):
 			last_frame = argument.trim_prefix("--frames=").to_int()
-	var driver := "?"
-	if RenderingServer.has_method("get_current_rendering_driver_name"):
-		driver = str(RenderingServer.call("get_current_rendering_driver_name"))
-	about = "Godot %s | graphics: %s, %s | sound: %s" % [Engine.get_version_info().string, driver,
-			RenderingServer.get_video_adapter_name(), AudioServer.get_driver_name()]
+	about = "Godot %s | graphics: %s, %s | sound: %s" % [Engine.get_version_info().string,
+			ask(RenderingServer, "get_current_rendering_driver_name"), RenderingServer.get_video_adapter_name(),
+			ask(AudioServer, "get_driver_name")]
 	print("GAME started: ", about)
 	print("GAME program: ", OS.get_executable_path())
 	label.position = Vector2(16, 12)
+	label.size.x = 608
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(label)
 	tone.stream = make_tone()
 	add_child(tone)
+
+# What a method answers that Godot has only had since 4.4.
+func ask(server: Object, method: String) -> String:
+	return str(server.call(method)) if server.has_method(method) else "?"
 
 # Half a second of 440 Hz, fading out.
 func make_tone() -> AudioStreamWAV:

@@ -22,6 +22,7 @@ static HengeDualMapping mapping;
 _Atomic int henge_tl_ran;
 int henge_vm_state(void) { return 0; }
 HengeDualMapping *henge_ios_jit_get_mapping(void) { return &mapping; }
+void henge_ios_release_high_hold(void) {}
 /* The Mac has room enough; TEST_TL_ROOM=1 holds what the phone holds (with TL_MAX_MAP_GB=8, about as tight as iOS):
    64 GB aligned to 32, blocks at +0 (40 GB), +44 GB (4 GB) and +48 GB (16 GB), 4 GB at +40 left for others. */
 int henge_ios_take_high_room(void **base, size_t *bytes) {
