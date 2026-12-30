@@ -6,6 +6,15 @@ Every change keeps its original author in the git history.
 
 ## Unreleased
 
+### Mac games made with Godot, without macOS
+Changed on 2026-12-29. Not yet tried on an iPad.
+- A game finds its data file, and the certificate and shader compiler calls that only macOS
+  has no longer stop it as it starts.
+- Games on Godot's Compatibility renderer are started with ANGLE, which draws with Metal:
+  iOS has no OpenGL of the Mac's kind.
+- Mac apps that play through a Mac-only output unit or CoreAudio's device calls are heard.
+  — the sound code is from [MacRunner](https://github.com/lunarduststudiodev-rgb/MacRunner)
+
 ### The screen is a Magic Trackpad 2
 - The session's trackpad is no longer a relative mouse: the engine presents it to the Mac as
   a Magic Trackpad 2 (Apple's vendor multitouch format) on the xHCI USB bus, so the guest's

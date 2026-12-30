@@ -972,6 +972,9 @@ static void hk_install_mac_metal_compat(void) {
             hk_ms_add(D, NSSelectorFromString(@"headless"), (IMP)hk_ms_no, "B@:");
             hk_ms_add(D, NSSelectorFromString(@"isLowPower"), (IMP)hk_ms_no, "B@:");
             hk_ms_add(D, NSSelectorFromString(@"isRemovable"), (IMP)hk_ms_no, "B@:");
+            /* A hint to compile shaders on more threads, which Godot gives whenever it starts. */
+            hk_ms_add(D, NSSelectorFromString(@"setShouldMaximizeConcurrentCompilation:"), (IMP)hk_ms_nopB, "v@:B");
+            hk_ms_add(D, NSSelectorFromString(@"shouldMaximizeConcurrentCompilation"), (IMP)hk_ms_no, "B@:");
             hk_ms_add(B, NSSelectorFromString(@"didModifyRange:"), (IMP)hk_ms_nopRange, "v@:{_NSRange=QQ}");
             hk_ms_add(BL, NSSelectorFromString(@"synchronizeResource:"), (IMP)hk_ms_nop1, "v@:@");
             hk_ms_add(BL, NSSelectorFromString(@"synchronizeTexture:slice:level:"), (IMP)hk_ms_nopSync3, "v@:@QQ");
@@ -1108,6 +1111,12 @@ HK_FN(OSStatus, SecTrustSettingsCopyCertificates, (uint32_t domain, CFArrayRef *
 HK_FN(OSStatus, SecTrustSettingsCopyTrustSettings, (CFTypeRef certificate, uint32_t domain, CFArrayRef *settings)) {
     SEC_OUT(settings);
     return kHKErrSecNoTrustSettings;
+}
+/* The list of certificates the system trusts, which only macOS hands out. Refused it, a program uses a list of its own
+   (Godot, which asks whenever a game starts, carries one). */
+HK_FN(OSStatus, SecTrustCopyAnchorCertificates, (CFArrayRef *anchors)) {
+    SEC_OUT(anchors);
+    return kHKErrSecUnimplemented;
 }
 /* Code-signing requirements (macOS's requirement language, which iOS's Security cannot parse): a requirement is made
    (its text kept, as a CF string) and every check against one passes; iOS's sandbox is the app's real boundary.

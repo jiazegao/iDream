@@ -118,6 +118,10 @@ typedef CGFloat NSFontWeight;
 void hk_surfaces_as_images(void);
 /* CALayer autoresizing masks honoured (iOS ignores them; HKSurface.m). */
 void hk_layer_autoresizing(void);
+/* A Mac program's sound calls answered with the iPad's output (iOS; HKCoreAudio.m): off until turned on, before the
+   program is loaded. hk_audio_lookup is hk_lookup's part of it. */
+void hk_use_mac_audio(BOOL on);
+void *hk_audio_lookup(const char *symbol);
 void hk_log(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 /* Adds the same "say once, answer 0" fallback to a class that cannot inherit from HKShimObject (NSView descends from
    NSResponder, which must descend from NSObject directly for apps that test it). */

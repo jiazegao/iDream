@@ -8,6 +8,7 @@ the App Store.
 | --- | --- | --- |
 | Henge | GPL-2.0-or-later | `core/`, `devices/`, `host/`, `ios/`, `tools/` |
 | Code from Husk | GPL-2.0-or-later | `ios/Henge/JIT/`, `HengeLog.swift`, `Native/henge-ios-jit.*`, `henge-brk.S`, `HengeJITHelper/` |
+| Code from [MacRunner](https://github.com/lunarduststudiodev-rgb/MacRunner), changed | GPL-3.0-or-later | `tl/shim/appkit/HKCoreAudio.m` |
 | QEMU's vmapple AES device, as a reference | GPL-2.0-or-later | `devices/aes.c` |
 | QEMU's `tcg-apple-jit.h` | LGPL-2.1-or-later | `ios/Henge/Native/` |
 | usbmuxd | GPL-2.0 or GPL-3.0 | `third_party/usbmuxd` |
@@ -24,7 +25,7 @@ the App Store.
 
 idevicerestore's `COPYING` file is LGPL-3.0, while its source headers say LGPL-2.1
 or later. If the `COPYING` file governs, the combined binary is GPL-3.0, which
-GPL-2.0-or-later allows.
+GPL-2.0-or-later allows. The code from MacRunner makes it GPL-3.0 in any case.
 
 ## Not covered
 

@@ -3086,6 +3086,22 @@ static TlProc *proc_of_pid(pid_t pid) {
 }
 static pid_t pid_of_ns(int ns) { return ns > 0 ? fake_pid(ns) : getpid(); }
 
+/* Where a process's program is. A program asking about itself, or about one started here, gets that program's path,
+   not the path of the app they all run in: Godot finds its game's data file this way. */
+int proc_pidpath(int pid, void *buffer, uint32_t size); /* <libproc.h>, which the iOS SDK leaves out */
+static int rt_proc_pidpath(int pid, void *buffer, uint32_t size) {
+    TlProc *p = proc_of_pid(pid);
+    TlImage *exe = p ? main_of(p->ns) : pid == getpid() ? main_of(0) : NULL;
+    if (!exe) return proc_pidpath(pid, buffer, size);
+    size_t len = strlen(exe->path);
+    if (len >= size) {
+        errno = ENOMEM;
+        return 0;
+    }
+    memcpy(buffer, exe->path, len + 1);
+    return (int)len;
+}
+
 static char **copy_strings(char *const *v, int *count) {
     int n = 0;
     while (v && v[n]) n++;
@@ -4832,6 +4848,7 @@ void *tl_runtime_lookup(const char *sym) {
         {"_dladdr", (void *)rt_dladdr},
         {"_dlerror", (void *)rt_dlerror},
         {"__NSGetExecutablePath", (void *)rt_NSGetExecutablePath},
+        {"_proc_pidpath", (void *)rt_proc_pidpath},
         {"__NSGetMachExecuteHeader", (void *)rt_NSGetMachExecuteHeader},
         {"__dyld_image_count", (void *)rt_dyld_image_count},
         {"__dyld_get_image_header", (void *)rt_dyld_get_image_header},

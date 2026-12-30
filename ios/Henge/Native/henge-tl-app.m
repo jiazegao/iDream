@@ -13,6 +13,7 @@
 #include <string.h>
 #include <unistd.h>
 
+#include "henge-godot.h"
 #include "henge-ios-jit.h"
 #include "henge-tl.h"
 #include "henge-vm.h"
@@ -83,6 +84,17 @@ static BOOL is_branded_chrome(NSString *app) {
     return [[NSFileManager defaultManager] fileExistsAtPath:fw];
 }
 
+/* A Godot game: its data file is where Godot looks for it, named after the program, in Resources or beside it. */
+static BOOL is_godot_game(NSString *app, NSString *exe, HengeGodotGame *game) {
+    NSString *name = exe.lastPathComponent, *resources = [app stringByAppendingPathComponent:@"Contents/Resources"];
+    for (NSString *dir in @[resources, exe.stringByDeletingLastPathComponent])
+        for (NSString *base in @[name.stringByDeletingPathExtension, name]) {
+            NSString *pck = [dir stringByAppendingPathComponent:[base stringByAppendingString:@".pck"]];
+            if (!henge_godot_read(pck.fileSystemRepresentation, game)) return YES;
+        }
+    return NO;
+}
+
 /* What the app's main is given: for a browser built on Chromium (Chrome's open-source build, Electron and CEF apps
    alike) the switches that keep it in one process, without a JIT, drawing in software: what iOS allows. */
 static NSArray<NSString *> *arguments_for(NSString *app, NSString *exe) {
@@ -143,6 +155,13 @@ static NSArray<NSString *> *arguments_for(NSString *app, NSString *exe) {
         [exe.lastPathComponent rangeOfString:@"Cyberpunk" options:NSCaseInsensitiveSearch].location != NSNotFound) {
         [args addObject:@"--launcher-skip"];
     }
+    HengeGodotGame godot;
+    if (is_godot_game(app, exe, &godot)) {
+        fprintf(stderr, "henge: tl: a Godot %d.%d game%s\n", godot.major, godot.minor, godot.compatibility ? " (Compatibility renderer)" : "");
+        /* iOS has no OpenGL of the Mac's kind. Since 4.2 a Mac game carries ANGLE as well, which draws with Metal. */
+        if (godot.compatibility && (godot.major > 4 || (godot.major == 4 && godot.minor >= 2)))
+            [args addObjectsFromArray:@[@"--rendering-driver", @"opengl3_angle"]];
+    }
 #if TARGET_OS_OSX
     if (getenv("HENGE_TL_EXTRA_ARGS")) /* the Mac test only: more switches, space-separated */
         for (NSString *a in [@(getenv("HENGE_TL_EXTRA_ARGS")) componentsSeparatedByString:@" "])
@@ -191,6 +210,7 @@ int henge_tl_app_load(const char *app_path, char *err, size_t errlen) {
             fprintf(stderr, "henge: tl: released high hold for Cyberpunk (direct kernel mmap)\n");
         } else {
             host.high_rooms = henge_ios_take_high_room(host.high_room, host.high_room_bytes); /* Chromium's large reservations */
+            hk_use_mac_audio(YES); /* not for Cyberpunk, whose sound works without it */
         }
         g_presenter.window_changed = window_changed;
         hk_set_presenter(&g_presenter);

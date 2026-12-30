@@ -6,7 +6,7 @@ CFLAGS = -O2 -g -Wall -Wextra -Wno-unused-parameter -fblocks
 GUEST = -target arm64-apple-macos13
 LOADER = loader/tl_loader.c loader/tl_tlv.S loader/tl_bundle.m loader/tl_stubs.m
 
-TESTS = $(B)/hello $(B)/hello-opcodes $(B)/fnd $(B)/fnd-opcodes $(B)/swifty $(B)/cxx $(B)/FW.app/Contents/MacOS/fwapp
+TESTS = $(B)/hello $(B)/hello-opcodes $(B)/where $(B)/fnd $(B)/fnd-opcodes $(B)/swifty $(B)/cxx $(B)/FW.app/Contents/MacOS/fwapp
 
 DMG = dmg/udif.c dmg/volume.c dmg/hfsplus.c dmg/apfs.c dmg/appinfo.c
 
@@ -41,6 +41,8 @@ $(B)/hello: tests/hello.c | $(B)
 	$(CC) $(GUEST) -O1 $< -o $@
 $(B)/hello-opcodes: tests/hello.c | $(B)
 	$(CC) -target arm64-apple-macos11 -O1 -Wl,-no_fixup_chains $< -o $@
+$(B)/where: tests/where.c | $(B)
+	$(CC) $(GUEST) -O1 $< -o $@
 $(B)/fnd: tests/fnd.m | $(B)
 	$(CC) $(GUEST) -O1 -fobjc-arc -framework Foundation $< -o $@
 $(B)/fnd-opcodes: tests/fnd.m | $(B)
